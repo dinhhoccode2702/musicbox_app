@@ -1,19 +1,95 @@
-# Karaoke Box
+# Musicbox Karaoke
 
-Web app karaoke chạy trên điện thoại: tìm bài trên YouTube, xếp hàng đợi, qua bài, chế độ toàn màn hình. Phát qua loa Bluetooth đang nối với điện thoại.
+Hát karaoke cùng nhau: một **máy phát** (TV, laptop hoặc điện thoại nối loa) hiện video và mã QR. Mọi người **quét mã QR** để tìm bài, thêm vào **hàng đợi chung**, đổi thứ tự, qua bài. Bài đang hát không bị ngắt khi có người thêm hoặc xóa bài.
 
-## Chạy thử trên máy tính
+Không cần cài app: mở bằng trình duyệt. Muốn có biểu tượng như app thì chọn "Thêm vào màn hình chính".
 
-```bash
-python -m http.server 8000
+## Kiến trúc
+
+```
+Điện thoại khách ──WebSocket──┐
+                              ├── Server Node.js (Express + Socket.IO) ── YouTube Data API (tìm bài)
+Máy phát (TV/điện thoại) ─────┘        giữ hàng đợi gốc của từng phòng
+        │
+        └── Trình phát YouTube nhúng: video tải thẳng từ YouTube, không qua server
 ```
 
-Mở `http://<IP-máy-tính>:8000` trên điện thoại (dùng chung Wi-Fi). Không mở file `index.html` trực tiếp, vì YouTube sẽ báo lỗi 153.
+- **Server là nơi giữ hàng đợi gốc.** Mọi thao tác đi qua server, server gửi toàn bộ trạng thái mới cho mọi máy trong phòng.
+- **Chỉ máy phát phát video.** Máy phát chỉ nạp video mới khi bài đang hát đổi sang bài khác, nên thêm, xóa, đổi thứ tự không làm ngắt bài.
+- **Mỗi bài có một `uid` riêng.** Lệnh "qua bài" và "hết bài" phải kèm `uid` của bài đang hát, nên hai người bấm cùng lúc chỉ nhảy đúng một bài.
+- **Máy phát giữ bản sao trạng thái phòng.** Nếu server khởi động lại, máy phát dựng lại phòng (giữ nguyên mã phòng, hàng đợi và vị trí đang hát).
+- **API key YouTube chỉ nằm trên server.** Kết quả tìm kiếm được lưu cache 7 ngày; mỗi phòng tìm tối đa 30 lượt/giờ.
 
-## Đưa lên mạng bằng GitHub Pages
+## Chạy trên máy (để phát triển)
 
-Vào repo trên GitHub, chọn Settings, rồi Pages. Ở mục Source chọn "Deploy from a branch", chọn nhánh `main` và thư mục `/ (root)`, rồi lưu. Sau khoảng 1 phút trang sẽ chạy ở `https://<tên-github>.github.io/karaoke-box/`.
+Cần Node.js 20 trở lên.
 
-## Tìm bài
+```bash
+npm install
+npm run build        # build giao diện vào thư mục dist/
+npm start            # mở http://localhost:3000
+```
 
-Để tìm bài ngay trong app, nhập YouTube Data API v3 key ở mục Cài đặt. Key chỉ được lưu trên điện thoại. Nếu chưa có key, bạn vẫn có thể dán link YouTube để thêm bài.
+Bật tìm kiếm bằng cách đặt biến môi trường trước khi chạy:
+
+```bash
+# Windows PowerShell
+$env:YT_API_KEY="AIza..."; $env:SESSION_SECRET="mot-chuoi-bi-mat-dai"; npm start
+```
+
+Khi sửa giao diện, chạy song song `npm run dev` (server, tự khởi động lại) và `npm run dev:client` (Vite, mở http://localhost:5173).
+
+Chạy test: `npm test` (30 test: logic hàng đợi, tìm kiếm, nhiều máy kết nối cùng lúc, khôi phục sau khi server khởi động lại).
+
+## Đưa lên mạng (Render, miễn phí)
+
+1. Đăng nhập https://render.com bằng tài khoản GitHub.
+2. Chọn **New → Blueprint**, chọn repo `musicbox_app`. Render đọc file `render.yaml`.
+3. Khi được hỏi `YT_API_KEY`, dán YouTube API key (có thể để trống, app vẫn chạy và thêm bài bằng link). `SESSION_SECRET` Render tự sinh.
+4. Bấm **Apply**. Vài phút sau app chạy ở địa chỉ dạng `https://musicbox-app-xxxx.onrender.com`.
+
+Gói miễn phí của Render cho server ngủ sau 15 phút không có ai dùng; lần mở đầu tiên sau đó phải chờ khoảng 30–60 giây.
+
+## Lấy YouTube API key (miễn phí)
+
+1. Vào https://console.cloud.google.com, tạo một project.
+2. Vào **APIs & Services → Library**, tìm **YouTube Data API v3**, bấm **Enable**.
+3. Vào **APIs & Services → Credentials → Create credentials → API key**.
+4. Nên bấm vào key vừa tạo, ở **API restrictions** chọn chỉ cho dùng **YouTube Data API v3**.
+
+Quota miễn phí 10.000 đơn vị/ngày; mỗi lượt tìm mới tốn 100 đơn vị (khoảng 100 lượt/ngày). Tìm lại từ khóa cũ lấy từ cache, không tốn thêm.
+
+## Cách dùng
+
+1. Trên thiết bị sẽ phát nhạc: mở app, bấm **Tạo phòng**, rồi bấm **Bấm để bắt đầu** (trình duyệt cần một lần chạm để cho phát có tiếng).
+2. Mọi người quét mã QR trên màn hình, nhập tên, tìm bài và bấm **＋ Thêm** (hoặc **Ưu tiên** để hát ngay sau bài đang hát).
+3. Muốn chuyển máy phát sang TV: bấm **Chuyển máy phát**, mở link hiện ra trên TV.
+
+## Cấu trúc thư mục
+
+```
+server/
+  index.js              khởi động server
+  app.js                Express + Socket.IO, phục vụ giao diện đã build
+  api.js                /api/rooms, /api/search, /api/config
+  config.js             cấu hình và giới hạn
+  rooms/roomLogic.js    logic hàng đợi (hàm thuần, dễ test)
+  rooms/roomStore.js    lưu phòng trong bộ nhớ, dọn phòng cũ
+  socket/handlers.js    sự kiện realtime: vào phòng, thêm bài, qua bài…
+  youtube/              gọi YouTube, cache, giới hạn lượt tìm
+  test/                 test bằng node:test
+src/
+  pages/Home.jsx        trang chủ: tạo phòng, vào phòng
+  pages/Guest.jsx       trang khách: tìm bài, hàng đợi
+  pages/Player.jsx      trang máy phát: video, QR, điều khiển
+  components/           phần dùng chung
+  lib/useRoom.js        kết nối realtime tới phòng
+public/                 icon, manifest (cài như app)
+```
+
+## Giới hạn đã biết
+
+- Quảng cáo YouTube vẫn hiện (điều khoản YouTube không cho chặn).
+- Một số video bị chủ kênh cấm phát ngoài YouTube; app tự bỏ qua và báo cho cả phòng.
+- Loa Bluetooth trễ tiếng một chút so với hình; đây là giới hạn phần cứng.
+- Màn hình máy phát phải luôn sáng (app tự giữ sáng nếu trình duyệt hỗ trợ).

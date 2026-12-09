@@ -1,0 +1,17 @@
+{
+  "name": "Musicbox Karaoke",
+  "short_name": "Musicbox",
+  "description": "Hát karaoke cùng nhau: một màn hình phát, mọi người quét mã QR để chọn bài.",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#120d1f",
+  "theme_color": "#120d1f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
