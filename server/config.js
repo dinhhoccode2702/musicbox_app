@@ -13,7 +13,8 @@ export const limits = {
   searchPerRoomPerHour: 30,
   searchPerIpPerHour: 60,
   dailyQuotaUnits: 9000,    // YouTube cho 10.000 đơn vị/ngày; chừa lại 1.000 cho an toàn
-  searchCost: 100,          // search.list tốn 100 đơn vị
+  searchCost: 101,          // search.list tốn 100 đơn vị + videos.list (lấy thời lượng) 1 đơn vị
+  undoMs: 30_000,           // thời gian được bấm "Hoàn tác" sau khi xóa bài
   searchCacheTtlMs: 7 * 24 * HOUR,
   searchCacheMax: 2000,
   metaCacheMax: 5000,

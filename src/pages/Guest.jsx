@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useRoom } from '../lib/useRoom.js';
 import { storage } from '../lib/storage.js';
 import RoomPanel from '../components/RoomPanel.jsx';
-import { NowPlaying, RoomHeader, StatusBanner, useToast } from '../components/common.jsx';
+import { NowPlaying, RoomHeader, ShareButton, StatusBanner, useToast } from '../components/common.jsx';
 
 export default function Guest({ code }) {
   const [name, setName] = useState(() => storage.name());
@@ -67,7 +67,12 @@ function GuestRoom({ code, name, onRename }) {
         code={code}
         members={state?.members}
         connected={status === 'joined'}
-        right={<button type="button" className="btn btn--ghost btn--sm" onClick={onRename}>{name} ✎</button>}
+        right={(
+          <div className="topbar__acts">
+            <ShareButton code={code} toast={toast} className="btn btn--sm btn--share" />
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onRename}>{name} ✎</button>
+          </div>
+        )}
       />
       <main className="guest">
         <StatusBanner status={status} error={error} playerOnline={state?.playerOnline} role="guest" />
@@ -79,7 +84,7 @@ function GuestRoom({ code, name, onRename }) {
           onTogglePause={() => act('player:togglePause')}
           onRestart={() => act('player:restart')}
         />
-        <RoomPanel code={code} state={state} send={send} toast={toast} />
+        <RoomPanel code={code} state={state} send={send} toast={toast} progress={progress} />
       </main>
       {toastEl}
     </div>

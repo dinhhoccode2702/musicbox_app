@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createRoom, addSong, advance, removeSong, moveSong, playNow, setPaused, snapshotOf, roomFromSnapshot, UserError,
+  createRoom, addSong, advance, removeSong, undoRemove, moveSong, playNow, setPaused, snapshotOf, roomFromSnapshot, UserError,
 } from '../rooms/roomLogic.js';
 import { limits as defaultLimits } from '../config.js';
 
@@ -74,6 +74,26 @@ test('đổi thứ tự và xóa theo uid', () => {
   assert.equal(removeSong(r, b.uid), true);
   assert.deepEqual(r.queue.map((s) => s.uid), [d.uid, c.uid]);
   assert.equal(removeSong(r, b.uid), false);
+});
+
+test('hoàn tác xóa: bài về đúng chỗ cũ, giữ người chọn', () => {
+  const r = room();
+  const [a, b, c, d] = [song('A'), song('B'), song('C'), song('D')];
+  [a, b, c, d].forEach((s) => addSong(r, s, {}, limits));
+  removeSong(r, c.uid, 1000);
+  assert.deepEqual(r.queue.map((s) => s.uid), [b.uid, d.uid]);
+  assert.equal(undoRemove(r, c.uid, limits, 2000), true);
+  assert.deepEqual(r.queue.map((s) => s.uid), [b.uid, c.uid, d.uid]);
+  assert.equal(r.queue[1].addedBy, 'C');
+  assert.throws(() => undoRemove(r, c.uid, limits, 2000), /hoàn tác/); // chỉ hoàn tác được một lần
+});
+
+test('hoàn tác xóa: quá thời gian thì báo lỗi', () => {
+  const r = room();
+  const [a, b] = [song(), song()];
+  [a, b].forEach((s) => addSong(r, s, {}, limits));
+  removeSong(r, b.uid, 0);
+  assert.throws(() => undoRemove(r, b.uid, limits, limits.undoMs + 1), /quá thời gian/);
 });
 
 test('hát ngay: bài hiện tại vào lịch sử', () => {

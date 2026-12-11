@@ -51,10 +51,25 @@ function pushHistory(room, song, limits) {
   if (room.history.length > limits.historyMax) room.history.length = limits.historyMax;
 }
 
-export function removeSong(room, uid) {
+export function removeSong(room, uid, now = Date.now()) {
   const i = indexOfUid(room, uid);
   if (i < 0) return false;
-  room.queue.splice(i, 1);
+  const [song] = room.queue.splice(i, 1);
+  room.lastRemoved = { song, index: i, at: now }; // để bấm "Hoàn tác"
+  return true;
+}
+
+// Đưa bài vừa xóa về đúng chỗ cũ (giữ nguyên người chọn), trong thời gian cho phép.
+export function undoRemove(room, uid, limits, now = Date.now()) {
+  const last = room.lastRemoved;
+  if (!last || last.song.uid !== uid || now - last.at > limits.undoMs) {
+    throw new UserError('Đã quá thời gian hoàn tác');
+  }
+  room.lastRemoved = null;
+  if (room.queue.some((s) => s.uid === uid) || room.nowPlaying?.uid === uid) return false;
+  if (room.queue.length + (room.nowPlaying ? 1 : 0) >= limits.queueMax) throw new UserError('Hàng đợi đã đầy');
+  if (!room.nowPlaying) startSong(room, last.song);
+  else room.queue.splice(Math.min(last.index, room.queue.length), 0, last.song);
   return true;
 }
 

@@ -1,6 +1,6 @@
 import * as S from '../utils/schemas.js';
 import {
-  UserError, addSong, advance, removeSong, moveSong, playNow, clearQueue, setPaused, recordPosition,
+  UserError, addSong, advance, removeSong, undoRemove, moveSong, playNow, clearQueue, setPaused, recordPosition,
 } from '../rooms/roomLogic.js';
 import { newUid, verifyHostToken } from '../utils/ids.js';
 import { thumbFor } from '../youtube/youtubeApi.js';
@@ -161,6 +161,7 @@ export function registerSocketHandlers(io, { store, search, config }) {
         title: meta.title,
         channel: meta.channel ?? '',
         thumb: thumbFor(videoId),
+        durationSec: meta.durationSec ?? null,
         addedBy: socket.data.name || 'Khách',
         addedAt: Date.now(),
       };
@@ -169,6 +170,7 @@ export function registerSocketHandlers(io, { store, search, config }) {
     });
 
     on('queue:remove', S.Uid, async ({ uid }, room) => ({ changed: removeSong(room, uid) }));
+    on('queue:undoRemove', S.Uid, async ({ uid }, room) => ({ changed: undoRemove(room, uid, limits) }));
     on('queue:move', S.Move, async ({ uid, toIndex }, room) => ({ changed: moveSong(room, uid, toIndex) }));
     on('queue:priority', S.Uid, async ({ uid }, room) => ({ changed: moveSong(room, uid, 0) }));
     on('queue:playNow', S.Uid, async ({ uid }, room) => ({ changed: playNow(room, uid, limits) }));

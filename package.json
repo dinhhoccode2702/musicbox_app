@@ -5,13 +5,13 @@
   "description": "Karaoke nhiều người: quét QR để chọn bài, hàng đợi chung, phát trên TV hoặc điện thoại.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.9"
   },
   "scripts": {
-    "dev": "node --watch server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
     "dev:client": "vite",
     "build": "vite build",
-    "start": "node server/index.js",
+    "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test \"server/test/*.test.js\""
   },
   "dependencies": {

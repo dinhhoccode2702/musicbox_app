@@ -4,7 +4,8 @@ import { storage } from '../lib/storage.js';
 import { loadYouTubeApi, YT_STATE } from '../lib/youtube.js';
 import { guestLink, navigate, playerLink } from '../lib/router.js';
 import RoomPanel from '../components/RoomPanel.jsx';
-import { NowPlaying, QrCode, RoomHeader, StatusBanner, useToast } from '../components/common.jsx';
+import QueueCard from '../components/QueueCard.jsx';
+import { NowPlaying, QrCode, RoomHeader, ShareButton, StatusBanner, useToast } from '../components/common.jsx';
 
 // Lấy hostToken: từ link chuyển máy phát (#host=...) hoặc từ lần tạo phòng trước trên máy này.
 function takeHostToken(code) {
@@ -340,15 +341,26 @@ function PlayerScreen({ code, hostToken }) {
       )}
 
       {!stage && <StatusBanner status={status} error={error} role="player" />}
-      {ytError && <div className="banner banner--bad">{ytError}</div>}
+      {ytError && (
+        <div className="banner banner--bad">
+          {ytError}
+          <button type="button" className="btn btn--sm" onClick={() => window.location.reload()}>Tải lại trang</button>
+        </div>
+      )}
 
       <div className="player__main">
         <div className="screen">
           <div className="screen__video" ref={ytBox} />
           {!started && (
             <button type="button" className="screen__overlay" onClick={begin} disabled={!ytReady}>
-              <span className="screen__cta">{ytReady ? '▶ Bấm để bắt đầu' : 'Đang tải trình phát…'}</span>
-              <span className="screen__hint">Trình duyệt cần bạn chạm một lần để cho phép phát nhạc có tiếng.</span>
+              <span className="screen__cta">
+                {ytReady ? '▶ Bấm để bắt đầu' : ytError ? 'Không tải được trình phát YouTube' : 'Đang tải trình phát…'}
+              </span>
+              <span className="screen__hint">
+                {ytError
+                  ? 'Kiểm tra mạng của thiết bị này có vào được YouTube không, rồi bấm "Tải lại trang".'
+                  : 'Trình duyệt cần bạn chạm một lần để cho phép phát nhạc có tiếng.'}
+              </span>
             </button>
           )}
           {started && needTap && (
@@ -383,18 +395,17 @@ function PlayerScreen({ code, hostToken }) {
                 <strong>Quét để chọn bài</strong>
                 <span className="invite__code">{code}</span>
                 <span className="muted small">{joinUrl.replace(/^https?:\/\//, '')}</span>
+                <ShareButton code={code} toast={toast} label="Chia sẻ link phòng" className="btn btn--sm btn--share" />
               </div>
             </div>
-            <div className="upnext">
-              <h3>Tiếp theo</h3>
-              {next.length ? (
-                <ol>
-                  {next.map((s) => (
-                    <li key={s.uid}><span className="upnext__title">{s.title}</span><span className="muted small">{s.addedBy}</span></li>
-                  ))}
-                </ol>
-              ) : <p className="muted small">Chưa có bài nào trong hàng đợi.</p>}
-            </div>
+            <QueueCard
+              nowPlaying={np}
+              paused={state?.paused}
+              queue={state?.queue ?? []}
+              progress={localProgress}
+              send={send}
+              toast={toast}
+            />
           </aside>
         )}
       </div>
@@ -411,8 +422,9 @@ function PlayerScreen({ code, hostToken }) {
           />
           <div className="controls controls--extra">
             <button type="button" className="btn" onClick={toggleStage}>⛶ Toàn màn hình</button>
+            <ShareButton code={code} toast={toast} label="Mời bạn" className="btn" />
           </div>
-          <RoomPanel code={code} state={state} send={send} toast={toast} isPlayer />
+          <RoomPanel code={code} state={state} send={send} toast={toast} progress={localProgress} isPlayer />
         </div>
       )}
       {toastEl}

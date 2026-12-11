@@ -121,6 +121,7 @@ export class SearchService {
       // Không hỏi được YouTube thì vẫn cho thêm; máy phát sẽ tự bỏ qua nếu video không phát được.
       return { videoId, title: `Video ${videoId}`, channel: '', thumb: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`, embeddable: true };
     }
+    if (meta?.embeddable && this.youtube.hasKey) this.quota.used += 1; // videos.list lấy thời lượng
     this.meta.set(videoId, meta);
     return meta;
   }

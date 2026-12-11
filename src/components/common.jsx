@@ -1,19 +1,64 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
+import { guestLink } from '../lib/router.js';
 
-// Thông báo nhỏ ở cuối màn hình.
+// Chia sẻ link phòng: điện thoại mở bảng chia sẻ (Zalo, Messenger…), máy không hỗ trợ thì sao chép link.
+export async function shareRoom(code, toast) {
+  const url = guestLink(code);
+  const text = `Vào phòng karaoke ${code} chọn bài cùng mình nhé!`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Musicbox Karaoke', text, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // người dùng tự đóng bảng chia sẻ
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    toast('Đã sao chép link phòng. Dán vào Zalo hoặc Messenger để mời bạn nhé');
+  } catch {
+    toast(`Link phòng: ${url}`);
+  }
+}
+
+export function ShareButton({ code, toast, label = 'Mời bạn', className = 'btn btn--sm' }) {
+  return (
+    <button type="button" className={className} onClick={() => shareRoom(code, toast)} aria-label="Chia sẻ link phòng để mời bạn">
+      <svg className="ico" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" />
+        <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" />
+      </svg>
+      {label ? <span>{label}</span> : null}
+    </button>
+  );
+}
+
+// Thông báo nhỏ ở cuối màn hình. Có thể kèm một nút, ví dụ "Hoàn tác".
 export function useToast() {
-  const [message, setMessage] = useState('');
+  const [toast, setToast] = useState(null); // { text, action?: { label, onClick } }
   const timer = useRef(null);
-  const show = useCallback((text) => {
-    setMessage(text);
+  const show = useCallback((text, action) => {
+    setToast({ text, action });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(''), 2800);
+    timer.current = setTimeout(() => setToast(null), action ? 6000 : 2800);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   const element = (
-    <div className={`toast${message ? ' toast--on' : ''}`} role="status" aria-live="polite">
-      {message}
+    <div className={`toast${toast ? ' toast--on' : ''}${toast?.action ? ' toast--act' : ''}`} role="status" aria-live="polite">
+      <span className="toast__text">{toast?.text}</span>
+      {toast?.action && (
+        <button
+          type="button"
+          onClick={() => {
+            clearTimeout(timer.current);
+            setToast(null);
+            toast.action.onClick();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
     </div>
   );
   return [element, show];
@@ -43,10 +88,20 @@ export function Thumb({ videoId, className = 'thumb' }) {
   );
 }
 
-const fmt = (s) => {
+export const fmt = (s) => {
   const t = Math.max(0, Math.floor(s || 0));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+// Ảnh bìa có thời lượng ở góc dưới bên phải.
+export function ThumbBox({ videoId, durationSec, className = '' }) {
+  return (
+    <span className={`tb ${className}`}>
+      <img src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`} alt="" loading="lazy" />
+      {durationSec ? <span className="tb__d">{fmt(durationSec)}</span> : null}
+    </span>
+  );
+}
 
 // Tiến độ bài đang hát: máy phát báo 5 giây/lần, ở giữa thì tự cộng thời gian.
 export function useLiveSeconds(progress, uid) {
@@ -63,32 +118,30 @@ export function useLiveSeconds(progress, uid) {
 
 export function NowPlaying({ song, paused, progress, onSkip, onTogglePause, onRestart, big = false }) {
   const live = useLiveSeconds(progress, song?.uid);
-  if (!song) {
-    return (
-      <section className="now now--empty">
-        <p className="now__empty">Chưa có bài nào. Tìm và thêm bài để bắt đầu hát.</p>
-      </section>
-    );
-  }
+  // Khung luôn giữ cùng chiều cao dù có bài hay chưa, để danh sách bên dưới không bị đẩy xuống khi đang bấm.
   const pct = live && live.duration ? Math.min(100, (live.sec / live.duration) * 100) : 0;
   return (
-    <section className={`now${big ? ' now--big' : ''}`}>
+    <section className={`now${big ? ' now--big' : ''}${song ? '' : ' now--empty'}`}>
       <div className="now__row">
-        <Thumb videoId={song.videoId} className="now__thumb" />
+        {song ? (
+          <Thumb videoId={song.videoId} className="now__thumb" />
+        ) : (
+          <div className="now__thumb now__thumb--empty" aria-hidden="true">♪</div>
+        )}
         <div className="now__text">
-          <span className="now__label">{paused ? 'Đang tạm dừng' : 'Đang hát'}</span>
-          <h2 className="now__title">{song.title}</h2>
-          <span className="now__by">Người chọn: {song.addedBy || 'Khách'}</span>
+          <span className="now__label">{!song ? 'Chưa có bài' : paused ? 'Đang tạm dừng' : 'Đang hát'}</span>
+          <h2 className="now__title">{song ? song.title : 'Tìm và thêm bài để bắt đầu hát'}</h2>
+          <span className="now__by">{song ? `Người chọn: ${song.addedBy || 'Khách'}` : 'Bài đầu tiên được thêm sẽ phát ngay'}</span>
         </div>
       </div>
       <div className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
-      {live && live.duration ? (
-        <div className="now__time"><span>{fmt(live.sec)}</span><span>{fmt(live.duration)}</span></div>
-      ) : null}
+      <div className="now__time" style={{ visibility: live && live.duration ? 'visible' : 'hidden' }}>
+        <span>{fmt(live?.sec)}</span><span>{fmt(live?.duration)}</span>
+      </div>
       <div className="controls">
-        <button type="button" className="btn" onClick={onRestart}>↺ Hát lại</button>
-        <button type="button" className="btn" onClick={onTogglePause}>{paused ? '▶ Phát tiếp' : '❚❚ Tạm dừng'}</button>
-        <button type="button" className="btn btn--pri" onClick={onSkip}>⏭ Qua bài</button>
+        <button type="button" className="btn" onClick={onRestart} disabled={!song}>↺ Hát lại</button>
+        <button type="button" className="btn" onClick={onTogglePause} disabled={!song}>{paused ? '▶ Phát tiếp' : '❚❚ Tạm dừng'}</button>
+        <button type="button" className="btn btn--pri" onClick={onSkip} disabled={!song}>⏭ Qua bài</button>
       </div>
     </section>
   );
@@ -115,7 +168,7 @@ export function RoomHeader({ code, members, connected, right }) {
       <a className="brand" href="/" aria-label="Về trang chủ">Music<b>box</b></a>
       <div className="topbar__room">
         <span className={`dot${connected ? ' dot--on' : ''}`} aria-hidden="true" />
-        <span>Phòng <strong>{code}</strong></span>
+        <span><span className="topbar__lbl">Phòng </span><strong>{code}</strong></span>
         <span className="muted">· {count} người</span>
       </div>
       {right}

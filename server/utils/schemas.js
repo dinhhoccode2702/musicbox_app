@@ -12,6 +12,7 @@ const song = z.object({
   channel: z.string().max(120).catch(''),
   addedBy: z.string().max(40).catch(''),
   addedAt: z.number().catch(0),
+  durationSec: z.number().min(0).max(86400).nullable().catch(null),
 });
 
 const snapshot = z.object({

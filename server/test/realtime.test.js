@@ -19,7 +19,7 @@ function fakeYoutube() {
     async videoMeta(id) {
       if (id === 'BLOCKEDxxxx') return { videoId: id, embeddable: false };
       if (id === 'MISSINGxxxx') return null;
-      return { videoId: id, title: `Bài ${id}`, channel: 'Kênh', thumb: '', embeddable: true };
+      return { videoId: id, title: `Bài ${id}`, channel: 'Kênh', thumb: '', durationSec: 200, embeddable: true };
     },
   };
 }
@@ -100,6 +100,21 @@ test('hai người thêm bài cùng lúc: mọi máy thấy cùng một hàng đ
   }
   assert.deepEqual(s.members.map((m) => m.name).sort(), ['An', 'Bình', 'Máy phát']);
   assert.equal(s.playerOnline, true);
+  assert.equal(s.queue[0].durationSec, 200);
+});
+
+test('xóa bài rồi hoàn tác: mọi máy thấy bài quay lại đúng chỗ', async () => {
+  const srv = await startServer();
+  const r = await setupRoom(srv);
+  for (const id of ['AAAAAAAAAA1', 'AAAAAAAAAA2', 'AAAAAAAAAA3', 'AAAAAAAAAA4']) await emit(r.an, 'queue:add', { videoId: id });
+  const s0 = await settle(r.all);
+  const target = s0.queue[1];
+  assert.equal((await emit(r.binh, 'queue:remove', { uid: target.uid })).ok, true);
+  assert.equal((await settle(r.all)).queue.length, 2);
+  assert.equal((await emit(r.binh, 'queue:undoRemove', { uid: target.uid })).ok, true);
+  const s = await settle(r.all);
+  assert.deepEqual(s.queue.map((q) => q.uid), s0.queue.map((q) => q.uid));
+  assert.equal(s.queue[1].addedBy, 'An');
 });
 
 test('thêm bài trong lúc đang hát không đổi bài đang hát', async () => {

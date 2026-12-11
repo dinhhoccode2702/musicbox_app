@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SearchService, normalizeQuery, SearchError } from '../youtube/searchService.js';
-import { decodeEntities } from '../youtube/youtubeApi.js';
+import { decodeEntities, parseIsoDuration } from '../youtube/youtubeApi.js';
 import { limits as defaultLimits } from '../config.js';
 
 function fakeYoutube({ hasKey = true, fail } = {}) {
@@ -27,6 +27,14 @@ test('chuẩn hóa từ khóa và tự thêm "karaoke"', () => {
 
 test('giải mã ký tự HTML trong tên bài', () => {
   assert.equal(decodeEntities('Rock &amp; Roll &#39;Tone Nam&#39; &#x2764;'), "Rock & Roll 'Tone Nam' ❤");
+});
+
+test('đọc thời lượng video dạng ISO 8601', () => {
+  assert.equal(parseIsoDuration('PT4M5S'), 245);
+  assert.equal(parseIsoDuration('PT1H2M3S'), 3723);
+  assert.equal(parseIsoDuration('PT45S'), 45);
+  assert.equal(parseIsoDuration('P0D'), null); // video trực tiếp
+  assert.equal(parseIsoDuration('abc'), null);
 });
 
 test('tìm lại cùng từ khóa thì lấy cache, không gọi YouTube', async () => {
@@ -56,7 +64,7 @@ test('giới hạn số lượt tìm mỗi phòng', async () => {
 
 test('hết quota trong ngày thì dừng gọi YouTube', async () => {
   const yt = fakeYoutube();
-  const s = new SearchService({ youtube: yt, limits: { ...defaultLimits, dailyQuotaUnits: 200 } });
+  const s = new SearchService({ youtube: yt, limits: { ...defaultLimits, dailyQuotaUnits: 2 * defaultLimits.searchCost } });
   await s.search('a', { roomKey: 'R', ipKey: 'I' });
   await s.search('b', { roomKey: 'R', ipKey: 'I' });
   await assert.rejects(s.search('c', { roomKey: 'R', ipKey: 'I' }), (e) => e.code === 'quota');

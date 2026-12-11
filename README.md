@@ -22,7 +22,7 @@ Máy phát (TV/điện thoại) ─────┘        giữ hàng đợi g�
 
 ## Chạy trên máy (để phát triển)
 
-Cần Node.js 20 trở lên.
+Cần Node.js 22.9 trở lên.
 
 ```bash
 npm install
@@ -30,11 +30,11 @@ npm run build        # build giao diện vào thư mục dist/
 npm start            # mở http://localhost:3000
 ```
 
-Bật tìm kiếm bằng cách đặt biến môi trường trước khi chạy:
+Bật tìm kiếm bằng cách tạo file `.env` ở thư mục gốc (đã có trong `.gitignore`, không bị commit). `npm start` và `npm run dev` tự đọc file này:
 
 ```bash
-# Windows PowerShell
-$env:YT_API_KEY="AIza..."; $env:SESSION_SECRET="mot-chuoi-bi-mat-dai"; npm start
+YT_API_KEY=AIza...
+SESSION_SECRET=mot-chuoi-bi-mat-dai
 ```
 
 Khi sửa giao diện, chạy song song `npm run dev` (server, tự khởi động lại) và `npm run dev:client` (Vite, mở http://localhost:5173).

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { parseVideoId } from '../lib/youtube.js';
-import { Thumb } from './common.jsx';
+import { ThumbBox } from './common.jsx';
+import QueueCard from './QueueCard.jsx';
 
 // Ba tab dùng chung cho khách và máy phát: Tìm bài, Hàng đợi, Đã hát.
-export default function RoomPanel({ code, state, send, toast, isPlayer = false }) {
+export default function RoomPanel({ code, state, send, toast, progress, isPlayer = false }) {
   const [tab, setTab] = useState('search');
   const queue = state?.queue ?? [];
   const history = state?.history ?? [];
@@ -31,7 +32,19 @@ export default function RoomPanel({ code, state, send, toast, isPlayer = false }
         <button type="button" className={tab === 'history' ? 'on' : ''} onClick={() => setTab('history')}>Đã hát</button>
       </nav>
       {tab === 'search' && <SearchTab code={code} searchEnabled={state?.searchEnabled} onAdd={add} />}
-      {tab === 'queue' && <QueueTab queue={queue} act={act} isPlayer={isPlayer} />}
+      {tab === 'queue' && (
+        <div className="tab">
+          <QueueCard
+            nowPlaying={state?.nowPlaying ?? null}
+            paused={state?.paused}
+            queue={queue}
+            progress={progress}
+            send={send}
+            toast={toast}
+          />
+          {isPlayer && queue.length > 0 && <ClearButton onClear={() => act('queue:clear')} />}
+        </div>
+      )}
       {tab === 'history' && <HistoryTab history={history} onAdd={add} />}
     </section>
   );
@@ -106,7 +119,7 @@ function SearchTab({ code, searchEnabled, onAdd }) {
         <ul className="list">
           {results.map((r) => (
             <li key={r.videoId} className="item">
-              <Thumb videoId={r.videoId} />
+              <ThumbBox videoId={r.videoId} durationSec={r.durationSec} />
               <div className="item__text">
                 <span className="item__title">{r.title}</span>
                 <span className="item__sub">{r.channel}</span>
@@ -138,32 +151,6 @@ function SearchTab({ code, searchEnabled, onAdd }) {
   );
 }
 
-function QueueTab({ queue, act, isPlayer }) {
-  if (!queue.length) return <div className="tab"><p className="note">Hàng đợi đang trống. Qua tab "Tìm bài" để thêm bài.</p></div>;
-  return (
-    <div className="tab">
-      <ol className="list">
-        {queue.map((s, i) => (
-          <li key={s.uid} className="item">
-            <span className="item__n">{i + 1}</span>
-            <div className="item__text">
-              <span className="item__title">{s.title}</span>
-              <span className="item__sub">Người chọn: {s.addedBy || 'Khách'}</span>
-            </div>
-            <div className="item__acts item__acts--wrap">
-              <button type="button" className="btn btn--icon" aria-label="Lên một bậc" disabled={i === 0} onClick={() => act('queue:move', { uid: s.uid, toIndex: i - 1 })}>↑</button>
-              <button type="button" className="btn btn--icon" aria-label="Xuống một bậc" disabled={i === queue.length - 1} onClick={() => act('queue:move', { uid: s.uid, toIndex: i + 1 })}>↓</button>
-              <button type="button" className="btn btn--icon" aria-label="Hát ngay" title="Hát ngay" onClick={() => act('queue:playNow', { uid: s.uid })}>▶</button>
-              <button type="button" className="btn btn--icon btn--bad" aria-label="Xóa khỏi hàng đợi" onClick={() => act('queue:remove', { uid: s.uid })}>✕</button>
-            </div>
-          </li>
-        ))}
-      </ol>
-      {isPlayer && <ClearButton onClear={() => act('queue:clear')} />}
-    </div>
-  );
-}
-
 function ClearButton({ onClear }) {
   const [armed, setArmed] = useState(false);
   return (
@@ -186,7 +173,7 @@ function HistoryTab({ history, onAdd }) {
       <ul className="list">
         {history.map((s, i) => (
           <li key={`${s.uid}-${i}`} className="item">
-            <Thumb videoId={s.videoId} />
+            <ThumbBox videoId={s.videoId} durationSec={s.durationSec} />
             <div className="item__text">
               <span className="item__title">{s.title}</span>
               <span className="item__sub">Người chọn: {s.addedBy || 'Khách'}</span>
